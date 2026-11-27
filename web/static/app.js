@@ -6,6 +6,9 @@
 document.addEventListener('DOMContentLoaded', () => {
   console.log('[beam] DOM fully loaded. Initializing Beam engine...');
 
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
   // 1. Elements
   const themeLightBtn = document.getElementById('theme-light-btn');
   const themeDarkBtn = document.getElementById('theme-dark-btn');
@@ -430,6 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function startPacketStreamingEngine(workerCount) {
     if (packetSpawnerInterval) clearInterval(packetSpawnerInterval);
+    if (prefersReducedMotion) return;
 
     packetSpawnerInterval = setInterval(() => {
       if (!isDownloading) return;
@@ -724,7 +728,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function revealAndScrollBenchmark() {
     if (!benchmarkCard) return;
     benchmarkCard.style.display = 'block';
-    benchmarkCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    benchmarkCard.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
     benchmarkCard.classList.add('card-highlight-pulse');
     setTimeout(() => benchmarkCard.classList.remove('card-highlight-pulse'), 1500);
   }
@@ -734,7 +738,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (benchmarkCard.style.display === 'none') {
         revealAndScrollBenchmark();
       } else {
-        benchmarkCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        benchmarkCard.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
       }
     });
   }
@@ -1179,7 +1183,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (targetEl) {
       unlockTourScroll();
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetEl.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
 
       // Smooth magnetic tracking during scroll animation, then lock scroll
       let framesCount = 0;

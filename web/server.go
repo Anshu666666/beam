@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -38,15 +40,15 @@ type WorkerProgressDTO struct {
 
 // SSEMessage represents the payload streamed to the frontend over SSE.
 type SSEMessage struct {
-	Type           string              `json:"type"` // "start", "progress", "complete", "error"
-	Filename       string              `json:"filename,omitempty"`
-	RangeSupported bool                `json:"rangeSupported,omitempty"`
-	Duration       string              `json:"duration,omitempty"`
-	AverageSpeed   string              `json:"averageSpeed,omitempty"`
-	Error          string              `json:"error,omitempty"`
+	Type            string              `json:"type"` // "start", "progress", "complete", "error"
+	Filename        string              `json:"filename,omitempty"`
+	RangeSupported  bool                `json:"rangeSupported,omitempty"`
+	Duration        string              `json:"duration,omitempty"`
+	AverageSpeed    string              `json:"averageSpeed,omitempty"`
+	Error           string              `json:"error,omitempty"`
 	CompletedChunks []int               `json:"completedChunks,omitempty"`
-	Master         *MasterProgressDTO  `json:"master,omitempty"`
-	Workers        []WorkerProgressDTO `json:"workers,omitempty"`
+	Master          *MasterProgressDTO  `json:"master,omitempty"`
+	Workers         []WorkerProgressDTO `json:"workers,omitempty"`
 }
 
 // Server handles HTTP static serving and SSE download orchestration.
@@ -76,10 +78,41 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/docs", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, s.staticDir+"/docs.html")
 	})
-	s.mux.Handle("/", fs)
+	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if !s.staticPathExists(r.URL.Path) {
+			s.serveNotFound(w, r)
+			return
+		}
+		fs.ServeHTTP(w, r)
+	})
 
 	// 2. Server-Sent Events (SSE) Download Endpoint (Streaming real remote targets)
 	s.mux.HandleFunc("/api/download/stream", s.handleDownloadStream)
+}
+
+// staticPathExists reports whether a request path maps to a file or directory
+// inside the static directory. The path is cleaned relative to "/" first, so
+// ".." segments cannot escape the static root.
+func (s *Server) staticPathExists(urlPath string) bool {
+	clean := path.Clean("/" + urlPath)
+	if clean == "/" {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(s.staticDir, filepath.FromSlash(clean)))
+	return err == nil
+}
+
+// serveNotFound renders the branded 404.html page, falling back to the plain
+// net/http response when the file is not present.
+func (s *Server) serveNotFound(w http.ResponseWriter, r *http.Request) {
+	page, err := os.ReadFile(filepath.Join(s.staticDir, "404.html"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusNotFound)
+	w.Write(page)
 }
 
 func (s *Server) handleDownloadStream(w http.ResponseWriter, r *http.Request) {

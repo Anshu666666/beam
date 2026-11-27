@@ -1,10 +1,12 @@
 package web
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -47,5 +49,64 @@ func TestServer_StreamEndpointMissingURL(t *testing.T) {
 	}
 	if resp.Header.Get("Content-Type") != "text/event-stream" {
 		t.Errorf("expected Content-Type text/event-stream, got %s", resp.Header.Get("Content-Type"))
+	}
+}
+
+func TestServer_NotFoundServesCustomPage(t *testing.T) {
+	tempDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tempDir, "404.html"), []byte("<h1>CUSTOM-404-MARKER</h1>"), 0644); err != nil {
+		t.Fatalf("failed to write 404 page: %v", err)
+	}
+
+	ts := httptest.NewServer(NewServer(tempDir).Handler())
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/does-not-exist")
+	if err != nil {
+		t.Fatalf("GET /does-not-exist failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("expected 404, got %d", resp.StatusCode)
+	}
+	if !strings.Contains(string(body), "CUSTOM-404-MARKER") {
+		t.Errorf("expected custom 404 page body, got %q", string(body))
+	}
+}
+
+func TestServer_NotFoundFallsBackWithoutPage(t *testing.T) {
+	ts := httptest.NewServer(NewServer(t.TempDir()).Handler())
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/missing")
+	if err != nil {
+		t.Fatalf("GET /missing failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("expected 404, got %d", resp.StatusCode)
+	}
+}
+
+func TestServer_ExistingStaticFileServed(t *testing.T) {
+	tempDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tempDir, "app.js"), []byte("console.log('ok')"), 0644); err != nil {
+		t.Fatalf("failed to write test file: %v", err)
+	}
+
+	ts := httptest.NewServer(NewServer(tempDir).Handler())
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/app.js")
+	if err != nil {
+		t.Fatalf("GET /app.js failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("expected 200 OK, got %d", resp.StatusCode)
 	}
 }

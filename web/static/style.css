@@ -19,7 +19,7 @@
   /* Ink & Borders */
   --ink-primary: #18181B;
   --ink-secondary: #52525B;
-  --ink-muted: #71717A;
+  --ink-muted: #5C5C66;
   --border-solid: #18181B;
   --border-width: 2px;
   --shadow-offset: 4px 4px 0px #18181B;
@@ -3635,3 +3635,19 @@ body.tour-scroll-locked {
 .dl-button .ic { width: 21px; height: 21px; vertical-align: -0.18em; }
 .callout-icon { display: inline-flex; line-height: 1; }
 .callout-icon .ic { width: 34px; height: 34px; }
+
+/* Accessibility: visible keyboard focus for every interactive element */
+:focus-visible {
+  outline: 3px solid var(--ink-primary);
+  outline-offset: 3px;
+}
+
+/* Accessibility: respect the OS "reduce motion" setting */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
