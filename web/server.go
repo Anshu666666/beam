@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
 	"os"
 	"path"
@@ -49,6 +50,10 @@ type SSEMessage struct {
 	CompletedChunks []int               `json:"completedChunks,omitempty"`
 	Master          *MasterProgressDTO  `json:"master,omitempty"`
 	Workers         []WorkerProgressDTO `json:"workers,omitempty"`
+}
+
+func init() {
+	mime.AddExtensionType(".webmanifest", "application/manifest+json")
 }
 
 // Server handles HTTP static serving and SSE download orchestration.

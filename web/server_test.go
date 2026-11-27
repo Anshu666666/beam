@@ -110,3 +110,23 @@ func TestServer_ExistingStaticFileServed(t *testing.T) {
 		t.Errorf("expected 200 OK, got %d", resp.StatusCode)
 	}
 }
+
+func TestServer_WebManifestContentType(t *testing.T) {
+	tempDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tempDir, "site.webmanifest"), []byte("{}"), 0644); err != nil {
+		t.Fatalf("failed to write manifest: %v", err)
+	}
+
+	ts := httptest.NewServer(NewServer(tempDir).Handler())
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/site.webmanifest")
+	if err != nil {
+		t.Fatalf("GET /site.webmanifest failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if got := resp.Header.Get("Content-Type"); got != "application/manifest+json" {
+		t.Errorf("expected application/manifest+json, got %q", got)
+	}
+}
